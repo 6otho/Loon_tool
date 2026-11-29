@@ -1,8 +1,27 @@
-#!name=Nagram跳转
-#!desc=强制t.me链接跳转Nagram
+#!name=Nagram跳转（定向）
+#!desc=仅将支持的 t.me GET 链接定向到 Nagram；需要 Loon 3.5.1(978)+ 和 HTTPS 解密。
+#!loon_version = 3.5.1(978)
 
-[URL Rewrite]
-^https?://t.me/(.+) tg://resolve?domain=$1 307
+[Rewrite]
+# 有歧义的全数字 +链接不处理；joinchat 无此歧义。
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/\+([A-Za-z0-9_-]*[A-Za-z_-][A-Za-z0-9_-]*)$/i as invite then redirect(307, "na://join?invite=${invite.1}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/joinchat\/([A-Za-z0-9_-]+)$/i as oldinvite then redirect(307, "na://join?invite=${oldinvite.1}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/addstickers\/([A-Za-z0-9_]+)$/i as stickers then redirect(307, "na://addstickers?set=${stickers.1}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/addemoji\/([A-Za-z0-9_]+)$/i as emoji then redirect(307, "na://addemoji?set=${emoji.1}")
+
+# 私有频道：仅无参数或单一 thread 参数；其他参数由 Nagram 丢弃，故直通。
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/c\/([0-9]+)\/([0-9]+)\/([0-9]+)$/i as pt then redirect(307, "na://privatepost?channel=${pt.1}&thread=${pt.2}&post=${pt.3}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/c\/([0-9]+)\/([0-9]+)\?thread=([0-9]+)$/ as pmq then redirect(307, "na://privatepost?channel=${pmq.1}&post=${pmq.2}&thread=${pmq.3}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/c\/([0-9]+)\/([0-9]+)$/i as pm then redirect(307, "na://privatepost?channel=${pm.1}&post=${pm.2}")
+
+# 公开消息：仅无参数或单一 thread 参数；不丢弃 comment/t/single 等。
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/(?!(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|iv|joinchat|login|m|nasettings|newbot|nft|oauth|proxy|sendgrams|setlanguage|share|socks|web|webproxy|a|k|z|www)(?:\/|\?|$))([A-Za-z0-9_]{5,32})\/([0-9]+)\/([0-9]+)$/i as ut then redirect(307, "na://resolve?domain=${ut.1}&thread=${ut.2}&post=${ut.3}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/(?!(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|iv|joinchat|login|m|nasettings|newbot|nft|oauth|proxy|sendgrams|setlanguage|share|socks|web|webproxy|a|k|z|www)(?:\/|\?|$))([A-Za-z0-9_]{5,32})\/([0-9]+)\?thread=([0-9]+)$/ as umq then redirect(307, "na://resolve?domain=${umq.1}&post=${umq.2}&thread=${umq.3}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/(?!(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|iv|joinchat|login|m|nasettings|newbot|nft|oauth|proxy|sendgrams|setlanguage|share|socks|web|webproxy|a|k|z|www)(?:\/|\?|$))([A-Za-z0-9_]{5,32})\/([0-9]+)$/i as um then redirect(307, "na://resolve?domain=${um.1}&post=${um.2}")
+
+# 仅支持单一机器人启动参数，或 startgroup+admin；拒绝不支持的组合。
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/(?!(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|iv|joinchat|login|m|nasettings|newbot|nft|oauth|proxy|sendgrams|setlanguage|share|socks|web|webproxy|a|k|z|www)(?:\/|\?|$))([A-Za-z0-9_]{5,32})\?(start=[A-Za-z0-9_-]+|startgroup(?:=[A-Za-z0-9_-]+)?(?:&admin=[A-Za-z0-9_+]+)?|startapp(?:=[A-Za-z0-9_-]+)?)$/ as ub then redirect(307, "na://resolve?domain=${ub.1}&${ub.2}")
+request if ${request.method} == "GET" && ${url} ~= /^https?:\/\/t\.me\/(?!(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|iv|joinchat|login|m|nasettings|newbot|nft|oauth|proxy|sendgrams|setlanguage|share|socks|web|webproxy|a|k|z|www)(?:\/|\?|$))([A-Za-z0-9_]{5,32})\/?$/i as u then redirect(307, "na://resolve?domain=${u.1}")
 
 [MITM]
 hostname = %APPEND% t.me
